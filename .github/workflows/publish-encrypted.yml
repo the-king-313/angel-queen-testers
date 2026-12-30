@@ -18,14 +18,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          shopt -s nullglob
+          R=$GITHUB_REPOSITORY
           TAG=run-$RUN_ID
-          gh release create $TAG --title run-$RUN_ID --notes encrypted-results || true
+          echo run $RUN_ID in $R
+          gh release create $TAG -R $R --title run-$RUN_ID --notes encrypted-results || echo release-create-said-no
           mkdir -p /tmp/enc
-          gh run download $RUN_ID -D /tmp/enc || true
+          gh run download $RUN_ID -R $R -D /tmp/enc || echo download-failed
+          ls -la /tmp/enc
           cd /tmp/enc
           for d in */; do
             n=${d%/}
             (cd $d && zip -qr /tmp/$n.zip .)
-            gh release upload $TAG /tmp/$n.zip --clobber
+            gh release upload $TAG /tmp/$n.zip -R $R --clobber || echo upload-failed $n
           done
