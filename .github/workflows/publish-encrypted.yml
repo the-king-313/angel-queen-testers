@@ -1,0 +1,31 @@
+name: publish encrypted results
+
+on:
+  workflow_run:
+    workflows: [Agent testers]
+    types: [completed]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Collect encrypted artifacts into a release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          TAG=run-$RUN_ID
+          gh release create $TAG --title run-$RUN_ID --notes encrypted-results || true
+          mkdir -p /tmp/enc
+          gh run download $RUN_ID -D /tmp/enc || true
+          cd /tmp/enc
+          for d in */; do
+            n=${d%/}
+            (cd $d && zip -qr /tmp/$n.zip .)
+            gh release upload $TAG /tmp/$n.zip --clobber
+          done
